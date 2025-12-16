@@ -1,0 +1,10 @@
+flask==3.0.0
+llama-cpp-python==0.2.90
+spacy==3.7.2
+pyenchant==3.2.2
+pymongo==4.6.1
+requests==2.31.0
+python-dotenv==1.0.0
+
+# Download spaCy model after installation:
+# python -m spacy download en_core_web_lg

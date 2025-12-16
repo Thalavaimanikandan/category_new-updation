@@ -1,0 +1,75 @@
+import requests
+import json
+from pymongo import MongoClient
+
+YOUR_POST = "For all of remembered history, humans have gazed up at the night sky and felt a connection to the countless stars glimmering overhead. These distant suns have inspired our imagination, mythology, science, and technology for millennia. Stars have fueled exploration across land and sea and guided journeys into space. As humanity reaches for the stars into the future, we continue an ancient relationship with the cosmos."
+
+API_URL = "http://127.0.0.1:5001/analyze"
+MONGO_URI = "mongodb+srv://chainscript:rF4GUOXe0lGrHtpc@chainscript.upcup5z.mongodb.net/bsv?retryWrites=true&w=majority"
+
+print("\n" + "="*70)
+print("🎯 ANALYZING YOUR POST")
+print("="*70)
+print(f"\n📝 Your Post: {YOUR_POST}")
+
+try:
+    # Step 1: Send to API
+    print("\n⏳ Sending to AI...")
+    response = requests.post(API_URL, json={"sentence": YOUR_POST}, timeout=30)
+    
+    if not response.ok:
+        print(f"❌ Server Error: {response.status_code}")
+        exit()
+    
+    result = response.json()
+    
+    # Step 2: Show results
+    print("\n✅ AI Analysis Complete!")
+    print(f"\n🏷️  Categories Found:")
+    for i, cat in enumerate(result['core_categories'], 1):
+        print(f"   {i}. {cat}")
+    
+    print(f"\n🔑 All Tags:")
+    for i, tag in enumerate(result['final_tags'], 1):
+        print(f"   {i}. {tag}")
+    
+    # Step 3: Find similar posts
+    print("\n⏳ Searching for similar posts in database...")
+    
+    client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
+    db = client['bsv']
+    posts = db['posts']
+    
+    user_tags = result['final_tags']
+    similar = list(posts.find({"final_tags": {"$in": user_tags}}).limit(10))
+    
+    # Remove current post
+    similar = [p for p in similar if str(p['_id']) != result.get('_id')]
+    
+    if similar:
+        print(f"\n✅ Found {len(similar)} similar posts!")
+        print("\n" + "="*70)
+        print("🎯 TOP 5 RECOMMENDATIONS")
+        print("="*70)
+        
+        for i, post in enumerate(similar[:5], 1):
+            matching = list(set(user_tags) & set(post.get('final_tags', [])))
+            print(f"\n{i}. {post['original_sentence'][:60]}...")
+            print(f"   Tags: {', '.join(post.get('final_tags', [])[:4])}")
+            print(f"   ✅ Match: {', '.join(matching)}")
+    else:
+        print("\n⚠️  No similar posts found yet!")
+        print("💡 Add more posts to get recommendations")
+    
+    client.close()
+    
+    print("\n" + "="*70)
+    print("✅ DONE! Want to test another post?")
+    print("   Change YOUR_POST_HERE at the top and run again!")
+    print("="*70)
+
+except requests.exceptions.ConnectionError:
+    print("\n❌ Cannot connect to server!")
+    print("💡 Start the server first: python post_analyzer.py")
+except Exception as e:
+    print(f"\n❌ Error: {str(e)}")
